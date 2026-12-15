@@ -2,14 +2,14 @@ const requestFormSlot = document.querySelector('[data-request-form]');
 requestFormSlot.innerHTML = `
     <form id="song-request-form" class="request-form" method="post" target="song-request-target" novalidate>
       <label class="form-field" for="song-request">
-        <span class="field-label">Song &amp; artist</span>
+        <span class="field-label">song &amp; artist</span>
         <input id="song-request" class="text-input" type="text" placeholder="Levels — Avicii" autocomplete="off" maxlength="160" required>
       </label>
 
       <fieldset class="form-field">
-        <legend class="field-label">Genre</legend>
+        <legend class="field-label">favorite genre? (optional)</legend>
         <div class="genre-grid">
-          <label class="genre-option"><input type="radio" name="genre" value="Pop" required><span>Pop</span></label>
+          <label class="genre-option"><input type="radio" name="genre" value="Pop"><span>Pop</span></label>
           <label class="genre-option"><input type="radio" name="genre" value="House"><span>House</span></label>
           <label class="genre-option"><input type="radio" name="genre" value="RNB"><span>R&amp;B</span></label>
           <label class="genre-option"><input type="radio" name="genre" value="Latin"><span>Latin</span></label>
@@ -26,7 +26,7 @@ requestFormSlot.innerHTML = `
       <input type="hidden" name="eventName">
       <input type="hidden" name="requestId">
 
-      <p class="request-hint">Pick a crowd favorite people can dance to.</p>
+      <p class="request-hint">popular songs only, please!</p>
       <button id="song-request-submit" class="button glow" type="submit">Send Song Request</button>
       <p id="song-request-status" class="form-status" role="status"></p>
     </form>

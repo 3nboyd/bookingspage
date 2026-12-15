@@ -21,7 +21,7 @@ function doPost(e) {
   const songTitle = eventSuffix && songRequest.endsWith(eventSuffix)
     ? songRequest.slice(0, -eventSuffix.length)
     : songRequest;
-  const missingFields = validId ? !songTitle || !genre : !songTitle && !genre;
+  const missingFields = validId ? !songTitle : !songTitle && !genre;
   if (missingFields || songTitle.length > 160 || (genre && !ALLOWED_GENRES.includes(genre))) {
     return respond('error');
   }

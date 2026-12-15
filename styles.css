@@ -32,7 +32,7 @@ body::before {
   z-index: -2;
   inset: -3%;
   background: url("booking-background.jpg") center 50% / cover no-repeat;
-  filter: blur(clamp(10px, 2.2vmin, 19px)) saturate(.8);
+  filter: blur(clamp(8px, 1.9vmin, 16px)) saturate(.8);
 }
 
 body::after {
@@ -292,6 +292,11 @@ button { font: inherit; }
   overflow-wrap: anywhere;
 }
 
+.request-heading #event-name:not([hidden]) {
+  display: inline-block;
+  max-width: 100%;
+}
+
 .request-heading #event-name::before {
   content: " | ";
   padding-inline: .25em;
@@ -399,6 +404,10 @@ legend.field-label { padding: 0 0 7px; }
 
 @media (prefers-reduced-motion: reduce) {
   .glow { transition: none; }
+}
+
+@media (max-width: 360px) {
+  .request-heading h1 { font-size: 1rem; }
 }
 
 @media (orientation: landscape) and (min-width: 500px), (min-width: 750px) {

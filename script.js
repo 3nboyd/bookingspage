@@ -94,11 +94,6 @@ function initSongRequests() {
     }
 
     const genre = form.elements.genre.value;
-    if (!genre) {
-      showStatus('Pick a genre.', 'error');
-      form.elements.genre[0].focus();
-      return;
-    }
 
     if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(endpoint || '')) {
       showStatus('Song requests are temporarily unavailable.', 'error');
