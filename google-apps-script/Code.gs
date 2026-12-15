@@ -21,12 +21,12 @@ function doPost(e) {
   const songTitle = eventSuffix && songRequest.endsWith(eventSuffix)
     ? songRequest.slice(0, -eventSuffix.length)
     : songRequest;
-  const missingFields = validId ? !songTitle : !songTitle && !genre;
+  const missingFields = !songTitle && !genre;
   if (missingFields || songTitle.length > 160 || (genre && !ALLOWED_GENRES.includes(genre))) {
     return respond('error');
   }
 
-  const savedSong = songRequest || 'No specific song provided';
+  const savedSong = songRequest || 'No specific song provided' + eventSuffix;
   const savedGenre = genre || 'No genre selected';
   const receivedAt = new Date();
 
@@ -69,7 +69,7 @@ function doPost(e) {
       to: NOTIFICATION_EMAIL,
       subject: `New DJ request: ${eventName || savedGenre}`,
       body: [
-        `Song: ${songTitle || savedSong}`,
+        `Song: ${songTitle || 'No specific song provided'}`,
         `Genre: ${savedGenre}`,
         `Event: ${eventName || 'General requests'}`,
         `Timestamp: ${receivedAt.toLocaleString()}`

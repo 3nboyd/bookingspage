@@ -32,7 +32,7 @@ body::before {
   z-index: -2;
   inset: -3%;
   background: url("booking-background.jpg") center 50% / cover no-repeat;
-  filter: blur(clamp(8px, 1.9vmin, 16px)) saturate(.8);
+  filter: blur(clamp(7px, 1.7vmin, 14px)) saturate(.8);
 }
 
 body::after {

@@ -87,13 +87,12 @@ function initSongRequests() {
     if (submit.disabled) return;
 
     song.value = song.value.trim();
-    if (!song.value) {
-      showStatus('Enter a song and artist.', 'error');
+    const genre = form.elements.genre.value;
+    if (!song.value && !genre) {
+      showStatus('Enter a song and artist or pick a favorite genre.', 'error');
       song.focus();
       return;
     }
-
-    const genre = form.elements.genre.value;
 
     if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(endpoint || '')) {
       showStatus('Song requests are temporarily unavailable.', 'error');
@@ -107,7 +106,9 @@ function initSongRequests() {
     }
 
     requestId = previousSubmission.id;
-    form.elements.songRequest.value = eventName ? `${song.value} | ${eventName}` : song.value;
+    form.elements.songRequest.value = eventName
+      ? `${song.value || 'No specific song provided'} | ${eventName}`
+      : song.value;
     form.elements.requestId.value = requestId;
     form.action = endpoint;
     submit.disabled = true;
