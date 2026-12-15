@@ -17,8 +17,12 @@ function doPost(e) {
   });
 
   if (normalizeText_(params.website)) return respond('success');
-  const missingFields = validId ? !songRequest || !genre : !songRequest && !genre;
-  if (missingFields || songRequest.length > 160 || (genre && !ALLOWED_GENRES.includes(genre))) {
+  const eventSuffix = eventName ? ' | ' + eventName : '';
+  const songTitle = eventSuffix && songRequest.endsWith(eventSuffix)
+    ? songRequest.slice(0, -eventSuffix.length)
+    : songRequest;
+  const missingFields = validId ? !songTitle || !genre : !songTitle && !genre;
+  if (missingFields || songTitle.length > 160 || (genre && !ALLOWED_GENRES.includes(genre))) {
     return respond('error');
   }
 
@@ -40,13 +44,14 @@ function doPost(e) {
         if (savedRequest) return respond('success');
       }
 
-      sheet.appendRow([
+      const requestRange = sheet.getRange(sheet.getLastRow() + 1, 1, 1, 5);
+      requestRange.setValues([[
         receivedAt,
         escapeFormula_(savedSong),
         savedGenre,
         escapeFormula_(eventName),
         validId ? 'req-' + validId : ''
-      ]);
+      ]]);
     } finally {
       try {
         SpreadsheetApp.flush();
@@ -64,7 +69,7 @@ function doPost(e) {
       to: NOTIFICATION_EMAIL,
       subject: `New DJ request: ${eventName || savedGenre}`,
       body: [
-        `Song: ${savedSong}`,
+        `Song: ${songTitle || savedSong}`,
         `Genre: ${savedGenre}`,
         `Event: ${eventName || 'General requests'}`,
         `Timestamp: ${receivedAt.toLocaleString()}`

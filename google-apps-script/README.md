@@ -16,7 +16,7 @@ For a one-off link, add an `event` query parameter to the generic requests page.
 https://3nboyd.github.io/bookingspage/requests/?event=Winter+Formal
 ```
 
-The page displays the event name and adds it to the Event column. The same requests page without the parameter still accepts general requests. Event links are public links and can be forwarded. Use a distinct name per event if you need to filter similar events in the same sheet.
+The page displays the event name and includes it in the stored song request, as well as sending it for the Event column. The same requests page without the parameter still accepts general requests. Event links are public links and can be forwarded. Use a distinct name per event if you need to filter similar events in the same sheet.
 
 ## Update the existing deployment
 

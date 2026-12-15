@@ -3,7 +3,7 @@ requestFormSlot.innerHTML = `
     <form id="song-request-form" class="request-form" method="post" target="song-request-target" novalidate>
       <label class="form-field" for="song-request">
         <span class="field-label">Song &amp; artist</span>
-        <input id="song-request" class="text-input" type="text" name="songRequest" placeholder="Levels — Avicii" autocomplete="off" maxlength="160" required>
+        <input id="song-request" class="text-input" type="text" placeholder="Levels — Avicii" autocomplete="off" maxlength="160" required>
       </label>
 
       <fieldset class="form-field">
@@ -22,6 +22,7 @@ requestFormSlot.innerHTML = `
         <label for="website">Website</label>
         <input id="website" type="text" name="website" tabindex="-1" autocomplete="off">
       </div>
+      <input type="hidden" name="songRequest">
       <input type="hidden" name="eventName">
       <input type="hidden" name="requestId">
 

@@ -47,7 +47,7 @@ function initSongRequests() {
     form.elements.eventName.defaultValue = eventName;
   }
 
-  const song = form.elements.songRequest;
+  const song = document.getElementById('song-request');
   const status = document.getElementById('song-request-status');
   const submit = document.getElementById('song-request-submit');
   const endpoint = window.NBZ_SITE_CONFIG?.songRequestEndpoint?.trim();
@@ -112,6 +112,7 @@ function initSongRequests() {
     }
 
     requestId = previousSubmission.id;
+    form.elements.songRequest.value = eventName ? `${song.value} | ${eventName}` : song.value;
     form.elements.requestId.value = requestId;
     form.action = endpoint;
     submit.disabled = true;
