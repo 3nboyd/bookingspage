@@ -1,192 +1,125 @@
-const REQUEST_THANK_YOU_DELAY_MS = 250;
+initBookingEmail();
+initSongRequests();
 
-initContactToggle();
-initSongRequestForm();
+function initBookingEmail() {
+  const button = document.getElementById('copy-booking-email');
+  if (!button) return;
 
-function initContactToggle() {
-  const toggleButton = document.getElementById('contact-toggle');
-
-  if (!toggleButton) {
-    return;
-  }
-
-  const email = toggleButton.dataset.email || 'contactme.nbz@gmail.com';
-  let isRevealed = false;
+  const address = button.querySelector('.booking-email__address');
+  const status = document.getElementById('copy-status');
   let resetTimer;
 
-  const setRevealedLabel = () => {
-    toggleButton.innerHTML = `
-      <span class="contact-action">Tap to Hide</span>
-      <span class="contact-divider">·</span>
-      <span class="contact-email">${email}</span>
-    `;
-  };
-
-  const setHiddenLabel = () => {
-    toggleButton.textContent = 'Tap to Unhide';
-  };
-
-  const showCopied = () => {
-    toggleButton.classList.add('is-copied');
-    toggleButton.textContent = 'Copied to clipboard!';
+  button.addEventListener('click', async () => {
     clearTimeout(resetTimer);
-    resetTimer = setTimeout(() => {
-      toggleButton.classList.remove('is-copied');
-      if (isRevealed) {
-        setRevealedLabel();
-      } else {
-        setHiddenLabel();
-      }
-    }, 1400);
-  };
 
-  const copyEmail = async () => {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(email);
-      return;
+    try {
+      await navigator.clipboard.writeText(address.textContent);
+      status.textContent = 'Email copied.';
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(address);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      status.textContent = 'Copy the selected address.';
     }
 
-    const tempInput = document.createElement('input');
-    tempInput.value = email;
-    document.body.appendChild(tempInput);
-    tempInput.select();
-    document.execCommand('copy');
-    tempInput.remove();
-  };
-
-  toggleButton.addEventListener('click', async (event) => {
-    if (!isRevealed) {
-      isRevealed = true;
-      toggleButton.classList.add('is-revealed');
-      toggleButton.setAttribute('aria-pressed', 'true');
-      setRevealedLabel();
-      return;
-    }
-
-    const clickedEmail = event.target.closest('.contact-email');
-    if (clickedEmail) {
-      try {
-        await copyEmail();
-        showCopied();
-      } catch (error) {
-        console.error('Clipboard copy failed:', error);
-      }
-      return;
-    }
-
-    isRevealed = false;
-    toggleButton.classList.remove('is-revealed');
-    toggleButton.setAttribute('aria-pressed', 'false');
-    setHiddenLabel();
+    resetTimer = window.setTimeout(() => {
+      status.textContent = '';
+    }, 4000);
   });
 }
 
-function initSongRequestForm() {
+function initSongRequests() {
   const form = document.getElementById('song-request-form');
+  if (!form) return;
 
-  if (!form) {
-    return;
+  const eventHeading = document.getElementById('event-name');
+  const eventName = (eventHeading.textContent || new URLSearchParams(location.search).get('event') || '')
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .trim()
+    .slice(0, 80);
+
+  if (eventName) {
+    eventHeading.textContent = eventName;
+    eventHeading.hidden = false;
+    document.title = `${eventName} | Song Requests`;
+    form.elements.eventName.defaultValue = eventName;
   }
 
-  const statusNode = document.getElementById('song-request-status');
-  const submitButton = document.getElementById('song-request-submit');
-  const requestInput = document.getElementById('song-request');
-  const genreInputs = Array.from(form.querySelectorAll('input[name="genre"]'));
-  const configuredEndpoint = getSongRequestEndpoint();
+  const song = form.elements.songRequest;
+  const status = document.getElementById('song-request-status');
+  const submit = document.getElementById('song-request-submit');
+  const endpoint = window.NBZ_SITE_CONFIG?.songRequestEndpoint?.trim();
+  let requestId;
+  let previousSubmission;
+  let timeout;
 
-  let isSubmitting = false;
+  function showStatus(message, type = '') {
+    status.textContent = message;
+    status.className = type ? `form-status is-${type}` : 'form-status';
+  }
 
-  const setStatus = (type, message) => {
-    if (!statusNode) {
-      return;
+  function finish(message, type) {
+    clearTimeout(timeout);
+    submit.disabled = false;
+    submit.textContent = 'Send Song Request';
+    requestId = undefined;
+    showStatus(message, type);
+  }
+
+  window.addEventListener('message', ({ origin, data }) => {
+    // Apps Script runs the response inside a nested Google-hosted iframe.
+    if (!/^https:\/\/(?:script\.google\.com|(?:[a-z0-9-]+-)?script\.googleusercontent\.com)$/.test(origin)) return;
+    if (!requestId || data?.type !== 'song-request-result' || data.requestId !== requestId) return;
+
+    if (data.status === 'success') {
+      form.reset();
+      previousSubmission = undefined;
+      finish('Thanks! Your request was sent.', 'success');
+    } else if (data.status === 'error') {
+      finish('Your request could not be saved. Try again.', 'error');
     }
-
-    statusNode.textContent = message || '';
-    statusNode.className = 'form-status';
-
-    if (type) {
-      statusNode.classList.add(`is-${type}`);
-    }
-  };
-
-  const setSubmitting = (nextSubmitting) => {
-    isSubmitting = nextSubmitting;
-    if (submitButton) {
-      submitButton.disabled = nextSubmitting;
-      submitButton.textContent = nextSubmitting ? 'Sending Request...' : 'Send Song Request';
-    }
-  };
-
-  const getTrimmedSongRequest = () => (requestInput ? requestInput.value.trim() : '');
-
-  const getSelectedGenre = () => {
-    const selectedInput = genreInputs.find((input) => input.checked);
-    return selectedInput ? selectedInput.value : '';
-  };
-
-  const validateForm = () => {
-    const songRequest = getTrimmedSongRequest();
-    const genre = getSelectedGenre();
-
-    if (!songRequest) {
-      setStatus('error', 'Add the song name and artist before you send the request.');
-      if (requestInput) {
-        requestInput.focus();
-      }
-      return false;
-    }
-
-    if (!genre) {
-      setStatus('error', 'Pick a genre so I know where the request should land.');
-      if (genreInputs[0]) {
-        genreInputs[0].focus();
-      }
-      return false;
-    }
-
-    return true;
-  };
+  });
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
+    if (submit.disabled) return;
 
-    if (isSubmitting) {
+    song.value = song.value.trim();
+    if (!song.value) {
+      showStatus('Enter a song and artist.', 'error');
+      song.focus();
       return;
     }
 
-    if (!validateForm()) {
+    const genre = form.elements.genre.value;
+    if (!genre) {
+      showStatus('Pick a genre.', 'error');
+      form.elements.genre[0].focus();
       return;
     }
 
-    if (!configuredEndpoint) {
-      setStatus('error', 'Song requests are not connected yet. Add the deployed Google Apps Script URL in site-config.js.');
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(endpoint || '')) {
+      showStatus('Song requests are temporarily unavailable.', 'error');
       return;
     }
 
-    if (requestInput) {
-      requestInput.value = getTrimmedSongRequest();
+    if (previousSubmission?.song !== song.value || previousSubmission?.genre !== genre) {
+      const randomBytes = crypto.getRandomValues(new Uint8Array(16));
+      const id = Array.from(randomBytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+      previousSubmission = { song: song.value, genre, id };
     }
 
-    form.action = configuredEndpoint;
-    setSubmitting(true);
-    setStatus('sending', 'Sending your request...');
+    requestId = previousSubmission.id;
+    form.elements.requestId.value = requestId;
+    form.action = endpoint;
+    submit.disabled = true;
+    submit.textContent = 'Sending…';
+    showStatus('Waiting for confirmation.');
     HTMLFormElement.prototype.submit.call(form);
-    window.setTimeout(() => {
-      form.reset();
-      setSubmitting(false);
-      setStatus('success', 'Thanks! Your request was sent.');
-    }, REQUEST_THANK_YOU_DELAY_MS);
+    timeout = window.setTimeout(() => {
+      finish('Delivery could not be confirmed. Try again.', 'error');
+    }, 20000);
   });
-}
-
-function getSongRequestEndpoint() {
-  const endpoint = window.NBZ_SITE_CONFIG && typeof window.NBZ_SITE_CONFIG.songRequestEndpoint === 'string'
-    ? window.NBZ_SITE_CONFIG.songRequestEndpoint.trim()
-    : '';
-
-  if (!endpoint || endpoint.includes('REPLACE_WITH_YOUR_DEPLOYED_APP_ID')) {
-    return '';
-  }
-
-  return endpoint;
 }

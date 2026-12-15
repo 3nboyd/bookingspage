@@ -4,56 +4,78 @@ const NOTIFICATION_EMAIL = 'noahbboyd@gmail.com';
 const ALLOWED_GENRES = ['Pop', 'House', 'RNB', 'Latin', 'Rock', 'Country'];
 
 function doPost(e) {
+  const params = e && e.parameter ? e.parameter : {};
+  const songRequest = normalizeText_(params.songRequest);
+  const genre = normalizeText_(params.genre);
+  const eventName = normalizeText_(params.eventName).slice(0, 80);
+  const requestId = normalizeText_(params.requestId);
+  const validId = /^[0-9a-f]{32}$/.test(requestId) ? requestId : '';
+  const respond = (status) => buildIframeResponse_({
+    type: 'song-request-result',
+    status,
+    requestId: validId
+  });
+
+  if (normalizeText_(params.website)) return respond('success');
+  const missingFields = validId ? !songRequest || !genre : !songRequest && !genre;
+  if (missingFields || songRequest.length > 160 || (genre && !ALLOWED_GENRES.includes(genre))) {
+    return respond('error');
+  }
+
+  const savedSong = songRequest || 'No specific song provided';
+  const savedGenre = genre || 'No genre selected';
+  const receivedAt = new Date();
+
   try {
-    const params = e && e.parameter ? e.parameter : {};
-    const songRequest = normalizeText_(params.songRequest);
-    const genre = normalizeText_(params.genre);
-    const honeypot = normalizeText_(params.website);
+    const lock = LockService.getScriptLock();
+    lock.waitLock(10000);
 
-    if (honeypot) {
-      return buildIframeResponse_({ type: 'song-request-result', status: 'success' });
+    try {
+      const sheet = getRequestSheet_();
+      if (validId && sheet.getLastRow() > 1) {
+        const savedRequest = sheet.getRange(2, 5, sheet.getLastRow() - 1, 1)
+          .createTextFinder('req-' + validId)
+          .matchEntireCell(true)
+          .findNext();
+        if (savedRequest) return respond('success');
+      }
+
+      sheet.appendRow([
+        receivedAt,
+        escapeFormula_(savedSong),
+        savedGenre,
+        escapeFormula_(eventName),
+        validId ? 'req-' + validId : ''
+      ]);
+    } finally {
+      try {
+        SpreadsheetApp.flush();
+      } finally {
+        lock.releaseLock();
+      }
     }
-
-    if (!songRequest || !genre) {
-      return buildIframeResponse_({
-        type: 'song-request-result',
-        status: 'error',
-        message: 'Missing required fields.'
-      });
-    }
-
-    if (!ALLOWED_GENRES.includes(genre)) {
-      return buildIframeResponse_({
-        type: 'song-request-result',
-        status: 'error',
-        message: 'Invalid genre selection.'
-      });
-    }
-
-    const sheet = getRequestSheet_();
-    sheet.appendRow([new Date(), escapeFormula_(songRequest), genre]);
-
-    MailApp.sendEmail({
-      to: NOTIFICATION_EMAIL,
-      subject: `New DJ request: ${genre}`,
-      body: [
-        'A new song request came in.',
-        '',
-        `Song Request: ${songRequest}`,
-        `Genre: ${genre}`,
-        `Timestamp: ${new Date().toLocaleString()}`
-      ].join('\n')
-    });
-
-    return buildIframeResponse_({ type: 'song-request-result', status: 'success' });
   } catch (error) {
     console.error(error);
-    return buildIframeResponse_({
-      type: 'song-request-result',
-      status: 'error',
-      message: 'Something went wrong while saving the request.'
-    });
+    return respond('error');
   }
+
+  try {
+    MailApp.sendEmail({
+      to: NOTIFICATION_EMAIL,
+      subject: `New DJ request: ${eventName || savedGenre}`,
+      body: [
+        `Song: ${savedSong}`,
+        `Genre: ${savedGenre}`,
+        `Event: ${eventName || 'General requests'}`,
+        `Timestamp: ${receivedAt.toLocaleString()}`
+      ].join('\n')
+    });
+  } catch (error) {
+    // The request is already in the sheet even if email delivery fails.
+    console.error(error);
+  }
+
+  return respond('success');
 }
 
 function getRequestSheet_() {
@@ -62,38 +84,29 @@ function getRequestSheet_() {
   }
 
   const spreadsheet = SpreadsheetApp.openById(SPREADSHEET_ID);
-  let sheet = spreadsheet.getSheetByName(REQUEST_SHEET_NAME);
-
-  if (!sheet) {
-    sheet = spreadsheet.insertSheet(REQUEST_SHEET_NAME);
-  }
+  const sheet = spreadsheet.getSheetByName(REQUEST_SHEET_NAME) ||
+    spreadsheet.insertSheet(REQUEST_SHEET_NAME);
 
   if (sheet.getLastRow() === 0) {
-    sheet.appendRow(['Timestamp', 'Song Request', 'Genre']);
+    sheet.appendRow(['Timestamp', 'Song Request', 'Genre', 'Event', 'Request ID']);
+  } else if (sheet.getLastColumn() < 5) {
+    sheet.getRange(1, 4, 1, 2).setValues([['Event', 'Request ID']]);
   }
 
   return sheet;
 }
 
 function buildIframeResponse_(payload) {
-  const safePayload = JSON.stringify(payload);
-  const html = `
-    <!DOCTYPE html>
-    <html>
-      <body>
-        <script>
-          window.parent.postMessage(${safePayload}, '*');
-        </script>
-      </body>
-    </html>
-  `;
+  const html = `<!doctype html><meta charset="utf-8"><script>
+    window.top.postMessage(${JSON.stringify(payload)}, '*');
+  </script>`;
 
   return HtmlService.createHtmlOutput(html)
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
 function normalizeText_(value) {
-  return String(value || '').trim();
+  return String(value || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
 }
 
 function escapeFormula_(value) {
